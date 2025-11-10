@@ -1,7 +1,13 @@
+const express = require('express');
 const router = require("express").Router();
 const Form =require("../models/Form.model");
 const Workshop = require("../models/Workshop.model");
 
+/*const transporter = require("../config/transporter.config");*/
+let transporter;
+(async () => {
+  transporter = (await import('../config/transporter.config.js')).default;
+})();
 router.get("/", (req, res, next) => {
   res.json("All good in here");
 });
@@ -64,17 +70,22 @@ const { name, email, subject, message } = req.body;
       .json({ errorMessage: "Please fill in all the fields" });
   }
 
+console.log (typeof transporter);
+  console.log (typeof transporter.sendMail);
+
   try {
-    const newForm = await Form.create({
-      name,
-      email,
-      subject,
-      message,
-    });
-    res.json({ newForm });
-    console.log("trying new form");
+    await transporter.sendMail({
+      from: `"${name}" <${process.env.EMAIL_ADDRESS}>`,
+      to: process.env.EMAIL_ADDRESS,
+      replyTo: `${email}`,
+      subject: `New message from Insignia Contact, ${name}, ${subject}`,
+      text: `${message}`,
+    })
+    res.json({ success: true, message: "Message sent successfully!" });
   } catch (error) {
-    console.log (error);
+    console.error("Email send error:", error);
+    res.status(500).json({ success: false, message: "Error sending email." });
   }
-})
+  })
+
 module.exports = router;
